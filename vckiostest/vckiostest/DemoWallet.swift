@@ -67,10 +67,10 @@ final class DemoWallet {
                 KmmResult(value: instance.jwt)
             }
         )
-        return OpenId4VciClientAdapter(clientId: clientId, proofCreators: [
-            JwtProofCreator(keyMaterial: holderKey, loadKeyAttestation: loadKeyAttestation),
+        return OpenId4VciClientAdapter(proofCreators: [
+            JwtProofCreator(keyMaterial: holderKey, clientId: clientId, loadKeyAttestation: loadKeyAttestation),
             AttestationProofCreator(loadKeyAttestation: loadKeyAttestation),
-        ]).protocolClient(redirectUrl: issuanceCallback, clientAttestation: clientAttestation)
+        ]).protocolClient(clientId: clientId, redirectUrl: issuanceCallback, clientAttestation: clientAttestation)
     }
 
     /// Starts the authorization for the credential configuration `credentialConfigurationId`, by default the PID in
@@ -197,7 +197,7 @@ final class DemoWallet {
     }
 
     private func authorizationDetails(_ credential: CredentialIdentifierInfo) -> Set<OpenIdAuthorizationDetails> {
-        OpenId4VciClientAdapter(clientId: clientId, proofCreators: []).buildAuthorizationDetails(
+        OpenId4VciClientAdapter(proofCreators: []).buildAuthorizationDetails(
             credentialConfigurationId: credential.credentialIdentifier,
             authorizationServers: credential.issuerMetadata.authorizationServers
         )

@@ -11,6 +11,7 @@ import VckIos
 
 private let issuerMetadataCodec = JoseCodec<IssuerMetadata>(serializer: IssuerMetadata.companion.serializer())
 private let keyAttestationCodec = JwsCompactCodec<KeyAttestationJwt>(serializer: KeyAttestationJwt.companion.serializer())
+private let testClientId = "https://wallet.example/app"
 
 struct vckiostestTests {
 
@@ -107,19 +108,31 @@ struct vckiostestTests {
         #expect(NSError(domain: "test", code: 1).oauth2Exception == nil)
     }
 
+    @Test func kotlinDefaults() async throws {
+        let store = KotlinDefaults.mapStore
+        #expect(store !== KotlinDefaults.mapStore)
+        try await store.put(key: "state", value: "code")
+        #expect(try await store.remove(key: "state") as? String == "code")
+        #expect(try await store.get(key: "state") == nil)
+        _ = try KotlinDefaults.mapStore(lifetime: 60)
+        #expect(throws: (any Error).self) { try KotlinDefaults.mapStore(lifetime: 0) }
+        #expect(KotlinDefaults.ephemeralKey !== KotlinDefaults.ephemeralKey)
+        #expect(try await KotlinDefaults.ephemeralKeyWithSelfSignedCert.getCertificate() != nil)
+        let scope = TimeScope(now: ClockAdapter.system.now(), timeLeeway: DurationBridge.shared.seconds(seconds: 90))
+        #expect(scope.timeLeeway == DurationBridge.shared.seconds(seconds: 90))
+    }
+
     @Test func openId4VciClientDefaults() throws {
         let firstKey = OpenId4VciClientDefaults.keyMaterial
         let secondKey = OpenId4VciClientDefaults.keyMaterial
         #expect(firstKey !== secondKey)
         #expect(OpenId4VciClientDefaults.encryptionService !== OpenId4VciClientDefaults.encryptionService)
-        let wallet = OpenId4VciClientAdapter(proofCreators: [JwtProofCreator(keyMaterial: firstKey)])
-        #expect(wallet.clientId == "https://wallet.a-sit.at/app")
+        let wallet = OpenId4VciClientAdapter(proofCreators: [JwtProofCreator(keyMaterial: firstKey, clientId: testClientId)])
         let details = try #require(wallet.buildAuthorizationDetails(credentialConfigurationId: "pid").first)
         #expect(details.credentialConfigurationId == "pid")
         #expect(details.locations == nil)
 
-        let custom = OpenId4VciClientAdapter(clientId: "https://custom.example/wallet", proofCreators: [])
-        #expect(custom.clientId == "https://custom.example/wallet")
+        let custom = OpenId4VciClientAdapter(proofCreators: [])
         let servers: Set<String> = ["https://auth.example"]
         let multiple = custom.buildAuthorizationDetails(
             credentialConfigurationIds: ["pid", "mdl"], authorizationServers: servers
@@ -176,7 +189,7 @@ struct vckiostestTests {
             return KmmResult(value: try keyAttestationCodec.decodeFromString(string: proof))
         }
         let wallet = OpenId4VciClientAdapter(proofCreators: [
-            JwtProofCreator(keyMaterial: keyMaterial, loadKeyAttestation: callback),
+            JwtProofCreator(keyMaterial: keyMaterial, clientId: testClientId, loadKeyAttestation: callback),
             AttestationProofCreator(loadKeyAttestation: callback),
         ])
         let requests = try await wallet.createCredential(
@@ -189,7 +202,9 @@ struct vckiostestTests {
             KmmResult(value: try keyAttestationCodec.decodeFromString(string: "invalid"))
         }
         let invalidWallet = OpenId4VciClientAdapter(proofCreators: [
-            JwtProofCreator(keyMaterial: OpenId4VciClientDefaults.keyMaterial, loadKeyAttestation: invalidCallback),
+            JwtProofCreator(
+                keyMaterial: OpenId4VciClientDefaults.keyMaterial, clientId: testClientId, loadKeyAttestation: invalidCallback
+            ),
             AttestationProofCreator(loadKeyAttestation: invalidCallback),
         ])
         await #expect(throws: (any Error).self) {
@@ -209,7 +224,9 @@ struct vckiostestTests {
             accessToken: "token", refreshToken: nil, tokenType: "Bearer", expires: nil,
             scope: nil, authorizationPending: nil, interval: nil, authorizationDetails: nil, credentialId: nil
         )
-        let wallet = OpenId4VciClientAdapter(proofCreators: [JwtProofCreator(keyMaterial: OpenId4VciClientDefaults.keyMaterial)])
+        let wallet = OpenId4VciClientAdapter(proofCreators: [
+            JwtProofCreator(keyMaterial: OpenId4VciClientDefaults.keyMaterial, clientId: testClientId)
+        ])
         let requests: [OpenId4VciClientCredentialRequest] = try await wallet.createCredential(
             tokenResponse: token, metadata: metadata, credentialFormat: format,
             previouslyRequestedScope: "pid address"
@@ -241,8 +258,7 @@ struct vckiostestTests {
         let address = try #require(metadata.supportedCredentialConfigurations["address"])
         let token = TokenResponseParameters(accessToken: "token", tokenType: "Bearer", scope: "pid address")
         let wallet = OpenId4VciClientAdapter(
-            clientId: "https://custom.example/wallet",
-            proofCreators: [JwtProofCreator(keyMaterial: OpenId4VciClientDefaults.keyMaterial)]
+            proofCreators: [JwtProofCreator(keyMaterial: OpenId4VciClientDefaults.keyMaterial, clientId: testClientId)]
         )
 
         let all = try wallet.prepareCredentialRequests(tokenResponse: token, metadata: metadata)
@@ -315,12 +331,11 @@ struct vckiostestTests {
         #expect(throws: (any Error).self) { try IssuerMetadataValidator.create(maxRegistrationValidity: .nan) }
 
         let wallet = OpenId4VciClientAdapter(
-            clientId: "https://custom.example/wallet",
-            proofCreators: [JwtProofCreator(keyMaterial: OpenId4VciClientDefaults.keyMaterial)]
+            proofCreators: [JwtProofCreator(keyMaterial: OpenId4VciClientDefaults.keyMaterial, clientId: testClientId)]
         )
-        let client = wallet.protocolClient()
+        let client = wallet.protocolClient(clientId: "https://custom.example/wallet")
         #expect(client.vciClient === wallet.client)
-        #expect(client.oauth2Client.oAuth2Client.clientId == wallet.clientId)
+        #expect(client.oauth2Client.oAuth2Client.clientId == "https://custom.example/wallet")
         #expect(client.oauth2Client.oAuth2Client.redirectUrl == "https://custom.example/wallet/callback")
 
         let configuration = URLSessionConfiguration.ephemeral
