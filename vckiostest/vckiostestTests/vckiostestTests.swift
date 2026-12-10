@@ -7,7 +7,11 @@
 
 import Testing
 import Foundation
-import vck_ios
+import VckIos
+
+private let issuerMetadataCodec = JoseCodec<IssuerMetadata>(serializer: IssuerMetadata.companion.serializer())
+private let keyAttestationCodec = JwsCompactCodec<KeyAttestationJwt>(serializer: KeyAttestationJwt.companion.serializer())
+private let testClientId = "https://wallet.example/app"
 
 struct vckiostestTests {
 
@@ -104,19 +108,31 @@ struct vckiostestTests {
         #expect(NSError(domain: "test", code: 1).oauth2Exception == nil)
     }
 
+    @Test func kotlinDefaults() async throws {
+        let store = KotlinDefaults.mapStore
+        #expect(store !== KotlinDefaults.mapStore)
+        try await store.put(key: "state", value: "code")
+        #expect(try await store.remove(key: "state") as? String == "code")
+        #expect(try await store.get(key: "state") == nil)
+        _ = try KotlinDefaults.mapStore(lifetime: 60)
+        #expect(throws: (any Error).self) { try KotlinDefaults.mapStore(lifetime: 0) }
+        #expect(KotlinDefaults.ephemeralKey !== KotlinDefaults.ephemeralKey)
+        #expect(try await KotlinDefaults.ephemeralKeyWithSelfSignedCert.getCertificate() != nil)
+        let scope = TimeScope(now: ClockAdapter.system.now(), timeLeeway: DurationBridge.shared.seconds(seconds: 90))
+        #expect(scope.timeLeeway == DurationBridge.shared.seconds(seconds: 90))
+    }
+
     @Test func openId4VciClientDefaults() throws {
         let firstKey = OpenId4VciClientDefaults.keyMaterial
         let secondKey = OpenId4VciClientDefaults.keyMaterial
         #expect(firstKey !== secondKey)
         #expect(OpenId4VciClientDefaults.encryptionService !== OpenId4VciClientDefaults.encryptionService)
-        let wallet = OpenId4VciClientAdapter(proofCreators: [JwtProofCreator(keyMaterial: firstKey)])
-        #expect(wallet.clientId == "https://wallet.a-sit.at/app")
+        let wallet = OpenId4VciClientAdapter(proofCreators: [JwtProofCreator(keyMaterial: firstKey, clientId: testClientId)])
         let details = try #require(wallet.buildAuthorizationDetails(credentialConfigurationId: "pid").first)
         #expect(details.credentialConfigurationId == "pid")
         #expect(details.locations == nil)
 
-        let custom = OpenId4VciClientAdapter(clientId: "https://custom.example/wallet", proofCreators: [])
-        #expect(custom.clientId == "https://custom.example/wallet")
+        let custom = OpenId4VciClientAdapter(proofCreators: [])
         let servers: Set<String> = ["https://auth.example"]
         let multiple = custom.buildAuthorizationDetails(
             credentialConfigurationIds: ["pid", "mdl"], authorizationServers: servers
@@ -135,26 +151,27 @@ struct vckiostestTests {
         }
         let keyMaterial = OpenId4VciClientDefaults.keyMaterial
         let header = base64url(Data(#"{"alg":"ES256"}"#.utf8))
-        let jwk = try VckSerializer.shared.joseSerializeJsonWebKey(keyMaterial.jsonWebKey)
-        #expect(try VckSerializer.shared.joseDeserializeJsonWebKey(jwk) == keyMaterial.jsonWebKey)
+        let jwkCodec = JoseCodec<JsonWebKey>(serializer: JsonWebKey.companion.serializer())
+        let jwk = try jwkCodec.encode(value: keyMaterial.jsonWebKey)
+        #expect(try jwkCodec.decode(data: jwk) == keyMaterial.jsonWebKey)
         let payload = base64url(Data("""
             {"iat":0,"nonce":"nonce","attested_keys":[\(String(decoding: jwk, as: UTF8.self))]}
             """.utf8))
         // Parsing fixture only: signature verification belongs to the attestation verifier.
         let signature = base64url(Data(repeating: 1, count: 64))
         let proof = "\(header).\(payload).\(signature)"
-        let parsed = try VckSerializer.shared.joseDeserializeKeyAttestationJwt(proof)
+        let parsed = try keyAttestationCodec.decodeFromString(string: proof)
         #expect(parsed.payload?.nonce == "nonce")
         #expect(throws: (any Error).self) {
-            try VckSerializer.shared.joseDeserializeKeyAttestationJwt("invalid")
+            try keyAttestationCodec.decodeFromString(string: "invalid")
         }
         #expect(throws: (any Error).self) {
-            try VckSerializer.shared.joseDeserializeKeyAttestationJwt(
-                "\(header).\(base64url(Data("{}".utf8))).\(signature)"
+            try keyAttestationCodec.decodeFromString(
+                string: "\(header).\(base64url(Data("{}".utf8))).\(signature)"
             )
         }
 
-        let metadata = try VckSerializer.shared.joseDeserializeIssuerMetadata(Data(#"""
+        let metadata = try issuerMetadataCodec.decode(data: Data(#"""
             {"credential_issuer":"https://issuer.example","credential_endpoint":"https://issuer.example/credential",
              "credential_configurations_supported":{"pid":{"format":"dc+sd-jwt","vct":"urn:example:pid",
                 "scope":"pid","proof_types_supported":{"attestation":{"proof_signing_alg_values_supported":["ES256"]}}}}}
@@ -169,9 +186,12 @@ struct vckiostestTests {
             #expect(input.credentialIssuer == "https://issuer.example")
             #expect(input.clientNonce == "nonce")
             calls += 1
-            return KmmResult(value: try VckSerializer.shared.joseDeserializeKeyAttestationJwt(proof))
+            return KmmResult(value: try keyAttestationCodec.decodeFromString(string: proof))
         }
-        let wallet = OpenId4VciClientAdapter(keyMaterial: keyMaterial, loadKeyAttestation: callback)
+        let wallet = OpenId4VciClientAdapter(proofCreators: [
+            JwtProofCreator(keyMaterial: keyMaterial, clientId: testClientId, loadKeyAttestation: callback),
+            AttestationProofCreator(loadKeyAttestation: callback),
+        ])
         let requests = try await wallet.createCredential(
             tokenResponse: token, metadata: metadata, credentialFormat: format, clientNonce: "nonce"
         )
@@ -179,16 +199,21 @@ struct vckiostestTests {
         let request = try #require(requests.first as? OpenId4VciClientCredentialRequestPlain)
         #expect(request.request.proofs?.attestation?.first?.description() == proof)
         let invalidCallback = SwiftSuspendFunction1 { (_: OpenId4VciClient.KeyAttestationInput) in
-            KmmResult(value: try VckSerializer.shared.joseDeserializeKeyAttestationJwt("invalid"))
+            KmmResult(value: try keyAttestationCodec.decodeFromString(string: "invalid"))
         }
-        let invalidWallet = OpenId4VciClientAdapter(loadKeyAttestation: invalidCallback)
+        let invalidWallet = OpenId4VciClientAdapter(proofCreators: [
+            JwtProofCreator(
+                keyMaterial: OpenId4VciClientDefaults.keyMaterial, clientId: testClientId, loadKeyAttestation: invalidCallback
+            ),
+            AttestationProofCreator(loadKeyAttestation: invalidCallback),
+        ])
         await #expect(throws: (any Error).self) {
             try await invalidWallet.createCredential(tokenResponse: token, metadata: metadata, credentialFormat: format)
         }
     }
 
     @Test func walletCredentialRequests() async throws {
-        let metadata = try VckSerializer.shared.joseDeserializeIssuerMetadata(Data(#"""
+        let metadata = try issuerMetadataCodec.decode(data: Data(#"""
             {"credential_issuer":"https://issuer.example","credential_endpoint":"https://issuer.example/credential",
              "credential_configurations_supported":{
                 "pid":{"format":"dc+sd-jwt","vct":"urn:example:pid","scope":"pid"},
@@ -199,7 +224,9 @@ struct vckiostestTests {
             accessToken: "token", refreshToken: nil, tokenType: "Bearer", expires: nil,
             scope: nil, authorizationPending: nil, interval: nil, authorizationDetails: nil, credentialId: nil
         )
-        let wallet = OpenId4VciClientAdapter(proofCreators: [JwtProofCreator(keyMaterial: OpenId4VciClientDefaults.keyMaterial)])
+        let wallet = OpenId4VciClientAdapter(proofCreators: [
+            JwtProofCreator(keyMaterial: OpenId4VciClientDefaults.keyMaterial, clientId: testClientId)
+        ])
         let requests: [OpenId4VciClientCredentialRequest] = try await wallet.createCredential(
             tokenResponse: token, metadata: metadata, credentialFormat: format,
             previouslyRequestedScope: "pid address"
@@ -220,7 +247,7 @@ struct vckiostestTests {
     }
 
     @Test func preparedCredentialRequests() async throws {
-        let metadata = try VckSerializer.shared.joseDeserializeIssuerMetadata(Data(#"""
+        let metadata = try issuerMetadataCodec.decode(data: Data(#"""
             {"credential_issuer":"https://issuer.example","credential_endpoint":"https://issuer.example/credential",
              "credential_configurations_supported":{
                 "pid":{"format":"dc+sd-jwt","vct":"urn:example:pid","scope":"pid",
@@ -231,8 +258,7 @@ struct vckiostestTests {
         let address = try #require(metadata.supportedCredentialConfigurations["address"])
         let token = TokenResponseParameters(accessToken: "token", tokenType: "Bearer", scope: "pid address")
         let wallet = OpenId4VciClientAdapter(
-            clientId: "https://custom.example/wallet",
-            proofCreators: [JwtProofCreator(keyMaterial: OpenId4VciClientDefaults.keyMaterial)]
+            proofCreators: [JwtProofCreator(keyMaterial: OpenId4VciClientDefaults.keyMaterial, clientId: testClientId)]
         )
 
         let all = try wallet.prepareCredentialRequests(tokenResponse: token, metadata: metadata)
@@ -305,12 +331,11 @@ struct vckiostestTests {
         #expect(throws: (any Error).self) { try IssuerMetadataValidator.create(maxRegistrationValidity: .nan) }
 
         let wallet = OpenId4VciClientAdapter(
-            clientId: "https://custom.example/wallet",
-            proofCreators: [JwtProofCreator(keyMaterial: OpenId4VciClientDefaults.keyMaterial)]
+            proofCreators: [JwtProofCreator(keyMaterial: OpenId4VciClientDefaults.keyMaterial, clientId: testClientId)]
         )
-        let client = wallet.protocolClient()
+        let client = wallet.protocolClient(clientId: "https://custom.example/wallet")
         #expect(client.vciClient === wallet.client)
-        #expect(client.oauth2Client.oAuth2Client.clientId == wallet.clientId)
+        #expect(client.oauth2Client.oAuth2Client.clientId == "https://custom.example/wallet")
         #expect(client.oauth2Client.oAuth2Client.redirectUrl == "https://custom.example/wallet/callback")
 
         let configuration = URLSessionConfiguration.ephemeral
