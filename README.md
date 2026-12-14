@@ -61,9 +61,9 @@ To depend on a released VC-K instead of the local checkout, replace the local pa
   OpenID4VP with `OpenId4VpHolderBuilder` and `OpenId4VpProtocolClient`.
 - [`SwiftSubjectCredentialStore.swift`](vckiostest/vckiostest/SwiftSubjectCredentialStore.swift): a credential store
   in Swift, passed to VC-K with `SubjectCredentialStoreAdapter`.
-- [`vckiostestTests.swift`](vckiostest/vckiostestTests/vckiostestTests.swift): the Swift adapters, e.g.
-  `SwiftSuspendFunction1` for Kotlin suspend callbacks, `kotlinValue` to unwrap `KmmResult`s, `JoseCodec`, `JwsCompactCodec`, and
-  `ValidationPolicy.create`.
+- [`VckIosSwiftTests.swift`](https://github.com/a-sit-plus/vck/blob/feature/swift-package/Tests/VckIosSwiftTests/VckIosSwiftTests.swift)
+  in VC-K: the Swift adapters, e.g. `SwiftSuspendFunction1` for Kotlin suspend callbacks, `kotlinValue` to unwrap
+  `KmmResult`s, `JoseCodec`, `JwsCompactCodec`, and `ValidationPolicy.create`. This app only tests its own code.
 
 ## Swift interop notes
 
