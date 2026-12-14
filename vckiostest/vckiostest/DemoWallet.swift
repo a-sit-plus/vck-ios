@@ -1,5 +1,5 @@
 import Foundation
-import VckIos
+import VckIosSwift
 
 // Same client as Valera, which the A-SIT Plus demo issuer and wallet provider know.
 private let clientId = "https://wallet.a-sit.plus/app"

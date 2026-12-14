@@ -2,7 +2,7 @@ import CryptoKit
 import DeviceCheck
 import Foundation
 import Security
-import VckIos
+import VckIosSwift
 
 // Same wallet provider and wallet solution as Valera, see its attestation/Constants.kt.
 let walletProviderHost = "https://wallet-provider.a-sit.plus"

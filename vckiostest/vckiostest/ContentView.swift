@@ -2,7 +2,7 @@ import AuthenticationServices
 import Combine
 import Security
 import SwiftUI
-import VckIos
+import VckIosSwift
 
 private let secureEnclaveTag = Data("at.asitplus.wallet.vckiostest.holder".utf8)
 

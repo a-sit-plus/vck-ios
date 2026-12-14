@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import VckIos
+import VckIosSwift
 @testable import vckiostest
 
 struct RequestedCredentialsTests {

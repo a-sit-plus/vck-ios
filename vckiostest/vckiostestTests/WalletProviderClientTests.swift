@@ -1,7 +1,7 @@
 import Foundation
 import Security
 import Testing
-import VckIos
+import VckIosSwift
 @testable import vckiostest
 
 /// App Attest needs a physical device, so these cover what the wallet provider checks without it: the CSR, and the

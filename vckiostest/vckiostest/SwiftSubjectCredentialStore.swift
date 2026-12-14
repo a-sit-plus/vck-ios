@@ -1,5 +1,5 @@
 import Foundation
-import VckIos
+import VckIosSwift
 
 class SwiftSubjectCredentialStore: SwiftCredentialStore {
     private var credentials: [UUID: any SubjectCredentialStoreStoreEntry] = [:]

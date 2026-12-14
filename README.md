@@ -3,8 +3,9 @@
 `vckiostest` is an iOS app showing how to integrate [VC-K](https://github.com/a-sit-plus/vck) through its Swift
 package: issue a credential with OpenID4VCI, and present it with OpenID4VP, holding the key in the Secure Enclave.
 
-The Swift package, i.e. `VckIos.xcframework` with its Kotlin and Swift adapters, lives in VC-K (module `vck-ios`,
-`Package.swift` in its root). This repository contains no Kotlin.
+The Swift package lives in VC-K (`Package.swift` in its root): `VckIos.xcframework` with the Kotlin API and its
+Kotlin adapters (module `vck-ios`), and the Swift adapters of the target `VckIosSwift` (`Sources/VckIosSwift`). The app
+imports `VckIosSwift`, which re-exports `VckIos`. This repository contains no Kotlin.
 
 ## Run
 
@@ -42,7 +43,7 @@ xcodebuild test -project vckiostest.xcodeproj -scheme vckiostest -only-testing:v
 ## Use the released package
 
 To depend on a released VC-K instead of the local checkout, replace the local package in Xcode with
-`https://github.com/a-sit-plus/vck` and its product `VckIos`, or in a `Package.swift`:
+`https://github.com/a-sit-plus/vck` and its product `VckIos` (which contains both targets), or in a `Package.swift`:
 
 ```swift
 .package(url: "https://github.com/a-sit-plus/vck", from: "10.0.0")
