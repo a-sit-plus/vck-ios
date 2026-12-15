@@ -1,0 +1,15 @@
+{
+  "originHash" : "5385775bcf33240131414da0afff70568100044d9e5c55dc5f34ffaa4f423250",
+  "pins" : [
+    {
+      "identity" : "vck",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/a-sit-plus/vck",
+      "state" : {
+        "revision" : "0d5cd141a461c3166ff0fd2beb778033ac1147b0",
+        "version" : "10.0.0-RC1"
+      }
+    }
+  ],
+  "version" : 3
+}

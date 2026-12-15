@@ -9,16 +9,13 @@ imports `VckIosSwift`, which re-exports `VckIos`. This repository contains no Ko
 
 ## Run
 
-The Xcode project references a checkout of VC-K next to this repository (`../vck`) as a local package:
+The Xcode project depends on the released VC-K Swift package, pinned to version `10.0.0-RC1`
+(`https://github.com/a-sit-plus/vck`, product `VckIos`, which contains both targets). Xcode downloads
+`VckIos.xcframework` from the GitHub release, so no Kotlin toolchain is needed:
 
 ```sh
-git clone https://github.com/a-sit-plus/vck ../vck
-(cd ../vck && ./gradlew :vck-ios:assembleVckIosDebugXCFramework)
 open vckiostest/vckiostest.xcodeproj
 ```
-
-VC-K's `Package.swift` uses this debug build while it exists; see VC-K's `DEVELOPMENT.md`. After rebuilding it, use
-*File* → *Packages* → *Reset Package Caches* in Xcode.
 
 Run the app on a physical device, as the Secure Enclave is not available in the Simulator:
 
@@ -40,13 +37,22 @@ xcodebuild test -project vckiostest.xcodeproj -scheme vckiostest -only-testing:v
   -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
-## Use the released package
+## Develop against a VC-K checkout
 
-To depend on a released VC-K instead of the local checkout, replace the local package in Xcode with
-`https://github.com/a-sit-plus/vck` and its product `VckIos` (which contains both targets), or in a `Package.swift`:
+To test unreleased changes of VC-K, replace the package in Xcode with a local checkout of VC-K, after building its
+debug XCFramework, which VC-K's `Package.swift` uses while it exists (see VC-K's `DEVELOPMENT.md`):
+
+```sh
+git clone https://github.com/a-sit-plus/vck ../vck
+(cd ../vck && ./gradlew :vck-ios:assembleVckIosDebugXCFramework)
+```
+
+After rebuilding it, use *File* → *Packages* → *Reset Package Caches* in Xcode.
+
+In a `Package.swift`, depend on the release candidate with an exact version, as `from:` does not match pre-releases:
 
 ```swift
-.package(url: "https://github.com/a-sit-plus/vck", from: "10.0.0")
+.package(url: "https://github.com/a-sit-plus/vck", exact: "10.0.0-RC1")
 ```
 
 ## Where to look
@@ -61,7 +67,7 @@ To depend on a released VC-K instead of the local checkout, replace the local pa
   OpenID4VP with `OpenId4VpHolderBuilder` and `OpenId4VpProtocolClient`.
 - [`SwiftSubjectCredentialStore.swift`](vckiostest/vckiostest/SwiftSubjectCredentialStore.swift): a credential store
   in Swift, passed to VC-K with `SubjectCredentialStoreAdapter`.
-- [`VckIosSwiftTests.swift`](https://github.com/a-sit-plus/vck/blob/feature/swift-package/Tests/VckIosSwiftTests/VckIosSwiftTests.swift)
+- [`VckIosSwiftTests.swift`](https://github.com/a-sit-plus/vck/blob/10.0.0-RC1/Tests/VckIosSwiftTests/VckIosSwiftTests.swift)
   in VC-K: the Swift adapters, e.g. `SwiftSuspendFunction1` for Kotlin suspend callbacks, `kotlinValue` to unwrap
   `KmmResult`s, `JoseCodec`, `JwsCompactCodec`, and `ValidationPolicy.create`. This app only tests its own code.
 

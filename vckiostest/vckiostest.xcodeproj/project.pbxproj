@@ -215,7 +215,7 @@
 			mainGroup = CE0E225C3010C5C400649086;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				CE185E10302DBB0D00082830 /* XCLocalSwiftPackageReference "../../vck" */,
+				CE185E10302DBB0D00082830 /* XCRemoteSwiftPackageReference "vck" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = CE0E22663010C5C400649086 /* Products */;
@@ -609,16 +609,21 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCLocalSwiftPackageReference section */
-		CE185E10302DBB0D00082830 /* XCLocalSwiftPackageReference "../../vck" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = ../../vck;
+/* Begin XCRemoteSwiftPackageReference section */
+		CE185E10302DBB0D00082830 /* XCRemoteSwiftPackageReference "vck" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/a-sit-plus/vck";
+			requirement = {
+				kind = exactVersion;
+				version = "10.0.0-RC1";
+			};
 		};
-/* End XCLocalSwiftPackageReference section */
+/* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		CE185E11302DBB0D00082830 /* VckIos */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = CE185E10302DBB0D00082830 /* XCRemoteSwiftPackageReference "vck" */;
 			productName = VckIos;
 		};
 /* End XCSwiftPackageProductDependency section */
